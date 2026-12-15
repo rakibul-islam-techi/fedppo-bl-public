@@ -1,0 +1,69 @@
+{
+  "registered": "2026-12-11",
+  "pipeline": "r3h",
+  "variant": "V3:-2",
+  "model_A": "r3_nr",
+  "seeds": 10,
+  "cells": 10,
+  "episodes": 30,
+  "delta": 0.001,
+  "mc_cells": [
+    10200,
+    10299
+  ],
+  "factorial_points": [
+    "B",
+    "A"
+  ],
+  "factorial_extra": [
+    "qr_nw",
+    "mean_w"
+  ],
+  "factorial_arms": [
+    "FedPPO-QR-noweight",
+    "FedPPO-Mean-weight"
+  ],
+  "factorial_mc_points": [
+    "B"
+  ],
+  "stage": [
+    {
+      "tag": "dec2",
+      "label": "trained and evaluated with a SIC stage time of 2 us, aware rule",
+      "us": 2
+    },
+    {
+      "tag": "dec5",
+      "label": "trained and evaluated with a SIC stage time of 5 us, aware rule",
+      "us": 5
+    }
+  ],
+  "stage_base_arms": [
+    "FedPPO-QR",
+    "Heuristic-deadline-n",
+    "OMA-deadline-n"
+  ],
+  "model_eval": [
+    {
+      "tag": "fulloverlap",
+      "label": "full overlap: every undecoded interferer covers the whole codeword",
+      "env": {
+        "FEDPPO_OVERLAP": "0"
+      }
+    },
+    {
+      "tag": "logn",
+      "label": "normal approximation with the third-order term log2(n)/2",
+      "env": {
+        "FEDPPO_FBL_LOGN": "1"
+      }
+    }
+  ],
+  "model_eval_arms": [
+    "FedPPO-QR",
+    "FedPPO-Mean",
+    "Heuristic-deadline-n",
+    "OMA-deadline-n"
+  ],
+  "r3k_block_sha256": "ad00acdcfd11829256fa8ffb113da6c0c6e411aded73a499aa98d71bf750dea5"
+}

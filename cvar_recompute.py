@@ -1,12 +1,3 @@
-"""Table III and the CVaR_0.95 column of Table II from the recorded latencies of
-every evaluated task (pooled_latencies.py).
-
-    python cvar_recompute.py --pkl results/latencies_per_seed.pkl
-
-CVaR follows Problem (14): the mean of the worst 5% of outcomes by probability
-mass, with ties at the 95th percentile split. A dropped task is identified by
-its recorded latency n/W + (N_HARQ - 1) t_HARQ with integer n in [150, 900].
-"""
 import argparse, pickle
 import numpy as np
 from scipy import stats
@@ -45,9 +36,9 @@ def main():
     print(f"{'method':24s}{'Table II CVaR':>24s}{'VaR':>8s}{'CVaR':>8s}{'max drop':>10s}{'v_tot %':>9s}{'drops in tail %':>17s}")
     for meth, seeds in d.items():
         xs = [np.asarray(s, float) for s in seeds]
-        to_ms = 1.0 if xs[0].max() > 0.1 else 1e3            # stored in ms or in s
-        xs = [s * to_ms for s in xs]                          # now in ms
-        drops = [is_drop(s * 1e-3) for s in xs]               # is_drop works in seconds
+        to_ms = 1.0 if xs[0].max() > 0.1 else 1e3
+        xs = [s * to_ms for s in xs]
+        drops = [is_drop(s * 1e-3) for s in xs]
         deliv[meth] = np.array([cvar_ru(s[~dr]) for s, dr in zip(xs, drops)])
         pooled = np.concatenate(xs)
         share, var = drops_in_tail(pooled, np.concatenate(drops))

@@ -1,10 +1,3 @@
-"""Figures 2 to 7 of the paper from a finished run folder.
-
-    python make_figures.py --run runs/sec3_tharq0.125ms --out runs/sec3_tharq0.125ms/figs
-
-Fig. 2 fig2_reward, Fig. 3 fig3_sweep_grid, Fig. 4 fig4_blocklength, Fig. 5 fig5_budget,
-Fig. 6 fig6_ccdf, Fig. 7 fig7_sic_priority (PDF).
-"""
 from __future__ import annotations
 import argparse, json, os, pickle
 import numpy as np

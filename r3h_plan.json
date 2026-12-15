@@ -1,0 +1,76 @@
+{
+  "registered": "2026-12-03",
+  "pipeline": "r3h",
+  "variant": "V3:-2",
+  "model_A": "r3_nr",
+  "seeds": 10,
+  "cells": 10,
+  "episodes": 30,
+  "xi": [
+    "1e-3",
+    "1e-2"
+  ],
+  "delta": 0.001,
+  "margin_pp": 0.05,
+  "alpha": 0.05,
+  "sanity_seeds": 3,
+  "sanity_episodes": 30,
+  "sanity_log_std_n": [
+    -0.8,
+    -2.0
+  ],
+  "sanity_start_n": [
+    0,
+    600
+  ],
+  "arms_eval_A": [
+    "FedPPO-QR",
+    "FedPPO-Mean",
+    "Heuristic-deadline-n",
+    "Heuristic",
+    "OMA-deadline-n"
+  ],
+  "hypotheses": [
+    [
+      "H1aA",
+      "FedPPO-QR",
+      "delta"
+    ],
+    [
+      "H1bA",
+      "FedPPO-QR",
+      "Heuristic-deadline-n"
+    ],
+    [
+      "H2A",
+      "FedPPO-QR",
+      "FedPPO-Mean"
+    ]
+  ],
+  "nmse_db": [
+    -30,
+    -20,
+    -10
+  ],
+  "arms_csi": [
+    "FedPPO-QR",
+    "FedPPO-Mean",
+    "Heuristic-deadline-n",
+    "OMA-deadline-n"
+  ],
+  "r3h_block_sha256": "60e99c560c609794e6a64f00fedae0cebcec3ce1408437e10d1d4fc66ce2d552",
+  "amended": "2026-12-04",
+  "sens_episodes": 50,
+  "mc_cells": [
+    10200,
+    10299
+  ],
+  "mc_arms_learned": [
+    "FedPPO-QR",
+    "FedPPO-Mean"
+  ],
+  "mc_arms_rules": [
+    "Heuristic-deadline-n",
+    "OMA-deadline-n"
+  ]
+}

@@ -1,19 +1,3 @@
-"""Evaluation-only sensitivity checks on trained checkpoints (no retraining).
-
-  sic   Imperfect SIC. Devices are decoded in the order set by the
-        action. A device decoded later sees a residual xi * P_j * g_j from every
-        earlier device that was decoded, and, under propagation, the full power of
-        every earlier device whose task was dropped. Within a device, the private
-        stream also sees xi times the common-stream power. With xi = 0 and no
-        propagation the outcomes are identical, draw for draw, to sim_core.
-  zeta  Channel correlation per interval. Under Clarke's model,
-        zeta = J0(2 pi f_D T_c). zeta = 0.9 at T_c = 5 ms gives f_D = 20.4 Hz,
-        so T_c = 2 ms and 1 ms correspond to zeta = 0.9837 and 0.9959.
-
-    set FEDPPO_T_HARQ_MS=0.125
-    python sens_eval.py sic  --ckpt ckpt --out results/sic_sensitivity.json
-    python sens_eval.py zeta --ckpt ckpt --out results/zeta_sensitivity.json
-"""
 from __future__ import annotations
 import argparse, dataclasses, json, os
 from pathlib import Path

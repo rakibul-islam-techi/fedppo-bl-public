@@ -1,0 +1,187 @@
+{
+  "registered": "2026-12-04",
+  "pipeline": "r3h",
+  "variant": "V3:-2",
+  "model_A": "r3_nr",
+  "seeds": 10,
+  "cells": 10,
+  "episodes": 30,
+  "delta": 0.001,
+  "settings": [
+    {
+      "tag": "sic2",
+      "label": "SIC decoding 2 us per stage",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 2
+      }
+    },
+    {
+      "tag": "sic2aw",
+      "label": "SIC decoding 2 us per stage, aware rule",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 2,
+        "FEDPPO_RULE_AWARE": 1
+      }
+    },
+    {
+      "tag": "sic5",
+      "label": "SIC decoding 5 us per stage",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 5
+      }
+    },
+    {
+      "tag": "sic5aw",
+      "label": "SIC decoding 5 us per stage, aware rule",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 5,
+        "FEDPPO_RULE_AWARE": 1
+      }
+    },
+    {
+      "tag": "sic10",
+      "label": "SIC decoding 10 us per stage",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 10
+      }
+    },
+    {
+      "tag": "sic10aw",
+      "label": "SIC decoding 10 us per stage, aware rule",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 10,
+        "FEDPPO_RULE_AWARE": 1
+      }
+    },
+    {
+      "tag": "sic20",
+      "label": "SIC decoding 20 us per stage",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 20
+      }
+    },
+    {
+      "tag": "sic20aw",
+      "label": "SIC decoding 20 us per stage, aware rule",
+      "env": {
+        "FEDPPO_SIC_DEC_US": 20,
+        "FEDPPO_RULE_AWARE": 1
+      }
+    },
+    {
+      "tag": "ric5",
+      "label": "LoS state, Rician K = 5 dB",
+      "env": {
+        "FEDPPO_RICIAN_K_DB": 5
+      }
+    },
+    {
+      "tag": "ric10",
+      "label": "LoS state, Rician K = 10 dB",
+      "env": {
+        "FEDPPO_RICIAN_K_DB": 10
+      }
+    },
+    {
+      "tag": "ric15",
+      "label": "LoS state, Rician K = 15 dB",
+      "env": {
+        "FEDPPO_RICIAN_K_DB": 15
+      }
+    },
+    {
+      "tag": "rho05",
+      "label": "fading correlation 0.5",
+      "env": {
+        "FEDPPO_RHO": 0.5
+      }
+    },
+    {
+      "tag": "rho099",
+      "label": "fading correlation 0.99",
+      "env": {
+        "FEDPPO_RHO": 0.99
+      }
+    },
+    {
+      "tag": "cpu65",
+      "label": "edge CPU 6.5 GHz",
+      "env": {
+        "FEDPPO_FMAX_GHZ": 6.5
+      }
+    },
+    {
+      "tag": "cpu16",
+      "label": "edge CPU 16 GHz",
+      "env": {
+        "FEDPPO_FMAX_GHZ": 16
+      }
+    },
+    {
+      "tag": "pil1",
+      "label": "pilot CSI, n_p = 1",
+      "env": {
+        "FEDPPO_CSI_PILOTS": 1
+      }
+    },
+    {
+      "tag": "pil1aw",
+      "label": "pilot CSI, n_p = 1, aware rule",
+      "env": {
+        "FEDPPO_CSI_PILOTS": 1,
+        "FEDPPO_RULE_AWARE": 1
+      }
+    },
+    {
+      "tag": "pil4",
+      "label": "pilot CSI, n_p = 4",
+      "env": {
+        "FEDPPO_CSI_PILOTS": 4
+      }
+    },
+    {
+      "tag": "pil4aw",
+      "label": "pilot CSI, n_p = 4, aware rule",
+      "env": {
+        "FEDPPO_CSI_PILOTS": 4,
+        "FEDPPO_RULE_AWARE": 1
+      }
+    },
+    {
+      "tag": "pil16",
+      "label": "pilot CSI, n_p = 16",
+      "env": {
+        "FEDPPO_CSI_PILOTS": 16
+      }
+    },
+    {
+      "tag": "pil16aw",
+      "label": "pilot CSI, n_p = 16, aware rule",
+      "env": {
+        "FEDPPO_CSI_PILOTS": 16,
+        "FEDPPO_RULE_AWARE": 1
+      }
+    }
+  ],
+  "arms_sens": [
+    "FedPPO-QR",
+    "FedPPO-Mean",
+    "Heuristic-deadline-n",
+    "OMA-deadline-n"
+  ],
+  "fl_part": [
+    3
+  ],
+  "fl_abs": [
+    10
+  ],
+  "fl_extra": [
+    "part3",
+    "scale10"
+  ],
+  "arms_fl": [
+    "FedPPO-QR-part3",
+    "FedPPO-QR-B10"
+  ],
+  "r3i_block_sha256": "0d71b10907ef8ff093422dc20c97c99b13216425cf53a7a3855f75b02ada1b67"
+}

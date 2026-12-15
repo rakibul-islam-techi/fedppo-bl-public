@@ -17,6 +17,10 @@ def _mean_rows(rows):
     return out
 
 
+def _variant(cfg):
+    return {"variant": cfg.variant} if cfg.variant else {}
+
+
 def _one(job):
     cfg, mode, sd, threads, tag = job
     import torch
@@ -29,13 +33,13 @@ def _one(job):
     if local:
         rows = []
         for b, ag in enumerate(head):
-            torch.save({"actor": ag.actor.state_dict(), "critic": ag.critic.state_dict()},
+            torch.save({"actor": ag.actor.state_dict(), "critic": ag.critic.state_dict(), **_variant(cfg)},
                        CKPT / f"agent_{tag}_{sd}_{b}.pt")
             rows.append(evaluate(lambda e, s, df: ag.act_greedy(s, df), cfg,
                                  sd, cfg.eval_episodes))
         row = _mean_rows(rows)
     else:
-        torch.save({"actor": head.actor.state_dict(), "critic": head.critic.state_dict()},
+        torch.save({"actor": head.actor.state_dict(), "critic": head.critic.state_dict(), **_variant(cfg)},
                    CKPT / f"agent_{tag}_{sd}.pt")
         row = evaluate(lambda e, s, df: head.act_greedy(s, df), cfg, sd, cfg.eval_episodes)
     json.dump(row, open(ROWS / f"{tag}_{sd}.json", "w"))
@@ -53,6 +57,10 @@ def arms(cmd, base, a):
         for B in a.abs:
             out.append((f"scale{B}", dataclasses.replace(base, n_abs=B), "fed",
                         f"federation scale B = {B}"))
+    if cmd in ("all", "part"):
+        for S in a.part:
+            out.append((f"part{S}", dataclasses.replace(base, clients_per_round=S), "fed",
+                        f"partial participation, S = {S} of {base.n_abs} clients per round"))
     if cmd in ("all", "block"):
         for nk in a.nk:
             out.append((f"block{int(nk)}", dataclasses.replace(base, freeze_blocklength=float(nk)),
@@ -68,7 +76,7 @@ def arms(cmd, base, a):
         for rule in ("median", "trimmed"):
             out.append((f"agg_{rule}", dataclasses.replace(base, agg_rule=rule), "fed",
                         f"aggregation rule = {rule}"))
-    if cmd in ("all", "rho"):
+    if cmd in ("all", "rho") and base.rate_split:
         for rv in a.rho:
             out.append((f"rho{str(rv).replace('.', '')}", dataclasses.replace(base, freeze_rho=float(rv)),
                         "fed", f"power split fixed at rho = {rv}"))
@@ -82,6 +90,13 @@ def arms(cmd, base, a):
         for lr in a.pooled_lr:
             out.append((f"pooled_lr{lr:g}", dataclasses.replace(base, lr_actor=lr, lr_critic=lr), "pooled",
                         f"non-federated PPO-QR, learning rate {lr:g}"))
+    if cmd == "factorial":
+        out.append(("qr_nw", dataclasses.replace(base, lambda_cvar=0.0), "fed",
+                    "quantile critic without the reward-tail weight"))
+        out.append(("mean_w", dataclasses.replace(base, n_quantiles=1, weight_scalar_critic=True), "fed",
+                    "scalar critic with the reward-tail weight"))
+    if cmd == "plain":
+        out.append((a.tag, base, "fed", "FedPPO-QR under the environment settings of this run"))
     if cmd == "kappa":
         for kv in a.kappa:
             out.append((f"kappa{kv:g}_qr", dataclasses.replace(base, kappa_violation=kv), "fed",
@@ -95,12 +110,14 @@ def arms(cmd, base, a):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["all", "block", "nohead", "local", "agg", "scale", "rho", "extra", "quantile",
-                                    "kappa"])
+                                    "kappa", "part", "factorial", "plain"])
+    ap.add_argument("--tag", default="qr_plain")
     ap.add_argument("--seeds", type=int, default=None)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--nk", type=float, nargs="+", default=[350, 500, 800])
     ap.add_argument("--nohead-nk", type=float, nargs="+", default=[500])
     ap.add_argument("--abs", type=int, nargs="+", default=[10])
+    ap.add_argument("--part", type=int, nargs="+", default=[3])
     ap.add_argument("--rho", type=float, nargs="+", default=[0.5])
     ap.add_argument("--pooled-lr", type=float, nargs="+", default=[1e-4, 1e-3])
     ap.add_argument("--quantiles", type=int, nargs="+", default=[20, 50, 100, 500])

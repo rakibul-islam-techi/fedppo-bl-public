@@ -19,7 +19,8 @@ def _train_adaptive(job):
     from evaluate_arms import evaluate
     ag, *_ = train_ppo(cfg, sd, mode="fed")
     torch.save({"actor": ag.actor.state_dict(), "critic": ag.critic.state_dict(),
-                "alpha_sched": ag._alpha_sched, "viol_trace": ag._viol_trace},
+                "alpha_sched": ag._alpha_sched, "viol_trace": ag._viol_trace,
+                **({"variant": cfg.variant} if cfg.variant else {})},
                CKPT / f"agent_{tag}_{sd}.pt")
     row = evaluate(lambda e, s, df: ag.act_greedy(s, df), cfg, sd, cfg.eval_episodes)
     row["alpha_final"] = float(ag._alpha_r)

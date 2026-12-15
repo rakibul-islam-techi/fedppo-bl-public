@@ -6,7 +6,7 @@ import pickle
 import numpy as np
 import torch
 
-from config import smoke_config, full_config, describe
+from config import smoke_config, full_config, describe, strip_variant
 from train import (train_ppo, train_ddqn, eval_policy, cvar, bootstrap_ci,
                    sic_heatmap, _clone)
 from rl import heuristic_action
@@ -33,11 +33,15 @@ def _train_one(task):
         agent, r, c, x = train_ppo(cfg, sd, federated=True)
         state = {"actor": agent.actor.state_dict(
         ), "critic": agent.critic.state_dict()}
+    if cfg.variant:
+        state["variant"] = cfg.variant
     torch.save(state, _p(f"agent_{key}_{sd}.pt"))
     json.dump({"reward": np.asarray(r).tolist(), "cvar": np.asarray(c).tolist(),
                "x": np.asarray(x).tolist(),
                "alpha_sched": list(getattr(agent, "_alpha_sched", [])),
-               "viol_trace": list(getattr(agent, "_viol_trace", []))},
+               "viol_trace": list(getattr(agent, "_viol_trace", [])),
+               "mu_trace": list(getattr(agent, "_mu_trace", [])),
+               "std_n_trace": list(getattr(agent, "_std_n_trace", []))},
               open(_p(f"curve_{key}_{sd}.json"), "w"))
     dt = time.time() - t
     print(f"  [done] {key} seed {sd}: {dt/60:.1f} min", flush=True)
@@ -98,7 +102,7 @@ def train_many(cfgs, workers):
 
 
 def stage_main(cfg, workers):
-    train_many({"FedAvg-DDQN": cfg,
+    train_many({"FedAvg-DDQN": strip_variant(cfg),
                 "FedPPO-QR": cfg,
                 "FedPPO-Mean": _clone(cfg, n_quantiles=1, lambda_cvar=0.0),
                 "Centralized-QR": cfg}, workers)
@@ -114,7 +118,7 @@ def stage_mean(cfg, workers):
 
 
 def stage_ddqn(cfg, workers):
-    train_stack(cfg, "FedAvg-DDQN", workers)
+    train_stack(strip_variant(cfg), "FedAvg-DDQN", workers)
 
 
 def stage_cen(cfg, workers):
@@ -143,18 +147,20 @@ def stage_evals(cfg, workers):
         return
     cfg_m = _clone(cfg, n_quantiles=1, lambda_cvar=0.0)
 
+    cfg_r = strip_variant(cfg)
+
     def make_policies(sd):
         qr = _load_ppo_agent(cfg, "FedPPO-QR", sd)
         mean = _load_ppo_agent(cfg_m, "FedPPO-Mean", sd)
         cen = _load_ppo_agent(cfg, "Centralized-QR", sd)
-        ddqn = _load_ddqn_agent(cfg, sd)
+        ddqn = _load_ddqn_agent(cfg_r, sd)
         ddqn.eps = 0.0
         return {
             "FedPPO-QR": lambda e, s, df: qr.act_greedy(s, df),
             "FedPPO-Mean": lambda e, s, df: mean.act_greedy(s, df),
             "FedAvg-DDQN": lambda e, s, df: ddqn.act(s, e)[0],
             "Centralized-QR": lambda e, s, df: cen.act_greedy(s, df),
-            "Heuristic": lambda e, s, df: heuristic_action(e, cfg),
+            "Heuristic": lambda e, s, df: heuristic_action(e, cfg_r),
         }
 
     pooled = {k: [] for k in ["FedPPO-QR", "FedPPO-Mean", "FedAvg-DDQN",
@@ -163,7 +169,8 @@ def stage_evals(cfg, workers):
         pols = make_policies(sd)
         for name, pol in pols.items():
             lat, _ = eval_policy(
-                pol, cfg, seeds=[100 + sd], n_episodes=cfg.eval_episodes)
+                pol, cfg_r if name in ("FedAvg-DDQN", "Heuristic") else cfg,
+                seeds=[100 + sd], n_episodes=cfg.eval_episodes)
             pooled[name].append(lat)
         print(f"  [eval] seed {sd} done", flush=True)
 

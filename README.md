@@ -1,11 +1,8 @@
 # FedPPO-BL
 
-Simulator, training code and analysis scripts for
-*Blocklength-Aware Federated Control for URLLC-Critical Aerial Edge IoT Networks*
-(IEEE Internet of Things Journal, under review).
-
-The run behind every table and figure of the paper, with all trained checkpoints and
-per-seed results, is in `runs/sec3_tharq0.125ms/`.
+Code and results for "Blocklength-Aware Federated Control for Reliability-Constrained Aerial
+Edge IoT Networks" by M. R. Islam, W. Na, N.-N. Dao and S. Cho (IEEE Internet of Things
+Journal, under review).
 
 ## Setup
 
@@ -13,85 +10,87 @@ per-seed results, is in `runs/sec3_tharq0.125ms/`.
 pip install -r requirements.txt
 ```
 
-The archived run used Python 3.10.9, PyTorch 2.9.1 (CPU), NumPy 2.2.6, SciPy 1.15.3 and
-Matplotlib 3.10.7 on Windows. The code also runs on Linux with Python 3.11 and PyTorch 2.14.
+The package versions used for the paper are listed in `environment.txt`. All runs used five CPU
+workers and no GPU.
 
+Unzip `runs.zip` here to get the `runs/` folder with the results of every run. The trained
+checkpoints (222 files, 211 MB) are in `fedppo-bl-r3-checkpoints.zip`, archived with this release
+(SHA-256 `370c28fad58c26d661445b3b1f56d70648ddf160c67bc4bc039aac68d5b86ad9`); unzip it here as
+well, and the files go to their folders under `runs/`.
 
-| Paper | Code (`sim_core.py`) |
+## Contents
+
+- `config.py`, `sim_core.py`, `rl.py`, `train.py`: simulator and FedPPO-BL
+- `evaluate_arms.py`, `run_chunked.py`, `run_ablations.py`, `run_adaptive_alpha.py`, `sanity_check.py`, `sens_r3.py`: training drivers and evaluation
+- `stats_common.py`, `r3_stats.py`, `stats_r3g.py`, `mc_report.py`, `r3i_report.py`, `r3k_report.py`: statistics and reports
+- `lab_r3h.py`, `lab_r3i.py`, `r3j_extra.py`, `lab_r3k.py`, `r3l_diag.py`: one script per run
+- `check_*.py`: checks
+- `R3.md`, `*_plan.json`, `r3k_block.md`: record of the revision, with the hypotheses and run plans written before each run
+- `runs.zip`: results of every run
+- `figures/`: figures of the paper
+- `code_as_run.zip`: the code exactly as it was run, with its original comments; the hashes in `R3.md` and in `runs/*/archive_manifest.json` refer to these files
+
+The repository files are the same code with comments removed. `make_figures.py`,
+`fig3_dual.py`, `fig_budget.py`, `fig_conditional_nk.py` and `sweep_grid.py` in the root folder
+are from the second revision.
+
+The model of the paper is selected with `FEDPPO_MODEL=r3`. Result folders `B` hold the short
+processing timeline and `A` the NR timeline.
+
+## Checks
+
+```
+python check_model.py
+FEDPPO_MODEL=r3 python check_r3.py
+FEDPPO_MODEL=r3 python check_r3h.py
+FEDPPO_MODEL=r3 python check_r3i.py
+python check_r3k.py
+python check_r3l.py
+```
+
+## Runs
+
+```
+python lab_r3h.py --out runs/r3h --workers 5
+python lab_r3i.py --r3h runs/r3h --out runs/r3i --workers 5
+python r3j_extra.py --workers 5
+python r3j_extra.py --workers 5 --xi-grid
+python lab_r3k.py --r3h runs/r3h --out runs/r3k --workers 5
+python r3l_diag.py --workers 5
+```
+
+Add `--quick` for a short test. The r3h run took 25.7 h on our lab PC. Runs are resumable.
+
+Figures and table numbers:
+
+```
+FEDPPO_CODE=. python figures/make_figures.py --runs runs/r3h --out figures/out
+FEDPPO_CODE=. FEDPPO_RUNS=runs/r3h python figures/analyze.py
+```
+
+`analyze.py` recomputes the numbers of Tables II, IV, V, VI and VIII (rates, intervals, seeds
+meeting the target, latencies, blocklengths), the paired comparisons, and the training and
+channel-estimation numbers of Section V from the r3h files, and writes them to `numbers.json`.
+
+## Source of each result
+
+| Paper | File |
 |---|---|
-| Eqs. (1)-(2): x_k = sqrt(p_k1) s_k1 + sqrt(p_k2) s_k2, p_k1 = rho_k P_k, p_k2 = (1 - rho_k) P_k | `sic_sinr`, with P_k = 23 dBm for every device |
-| Eq. (3): all devices of M_i transmit concurrently over W_i, noise N_0 W_i | every device of M_i transmits in every interval |
-| Eqs. (4)-(5): SINRs under ideal SIC in the order pi_i, s_k1 before s_k2 | `sic_sinr` |
-| n_min <= n_k <= n_max, per-device control | `_decode_action` |
-| Bit split: L_k1 = rho_k L_k rounded to the nearest integer in [1, L_k - 1], L_k2 = L_k - L_k1 | `stream_bits` |
-| Eqs. (6)-(7): block-error probability of each stream from its SINR, dispersion and coding rate | `block_error`, `dispersion`; stream s carries L_ks bits in the n_k channel uses shared by both streams |
-| Eq. (8): rate at a prescribed error probability | used by the adaptive-blocklength heuristic through Eq. (6) |
-| Eq. (9): A_ks = min(G_ks, N_HARQ), G_ks ~ Geom(1 - eps_ks), attempts independent | `harq_attempts` |
-| Eq. (10): T_tx = max over s of (airtime of one attempt + (A_ks - 1) t_HARQ) | `step`; the airtime of one attempt is n_k / W_i |
-| a stream is dropped if G_ks > N_HARQ | the task is dropped if either stream is dropped |
-| Eq. (11): sum_k f_ki <= F_i^max | `_decode_action` (the allocation sums to F_i^max) |
-| Eq. (12): T_comp = L_k c_k / f_ki | `step` |
-| Eq. (13): T_k = T_tx + T_comp | `step` |
-| Problem (14): controls rho_k, pi_i, f_ki, n_k | the action of Eq. (15): (rho, q, f, n) |
+| Table I | `config.py` |
+| Table II | `runs/r3h/B/main_comparison_common.json`, `runs/r3h/B_scratch/`, `runs/r3j/r3j.json` |
+| Table III | `runs/r3h/B/r3_stats_common.txt` |
+| Table IV | `runs/r3h/B_mc/mc_report.txt`, `runs/r3h/A_mc/mc_report.txt` |
+| Table V | `runs/r3h/A/main_comparison_common.json`, `runs/r3h/A/r3h_stats_A.txt` |
+| Table VI | `runs/r3h/sanity_B/` |
+| Table VII | `runs/r3l/r3l_report.txt` |
+| Table VIII | `runs/r3h/sens/sens_r3.json`, `runs/r3j/r3j.json` |
+| Table IX | `runs/r3i/sens/`, `runs/r3i/r3i_report.txt`, `runs/r3k/r3k_report.txt` |
+| Section V-G | `runs/r3k/r3k_report.txt` |
+| Section V-I | `runs/r3i/r3i_report.txt` |
+| Figs. 2-4 | `runs/r3h/`, `runs/r3j/r3j.json` |
 
-All parameters are the defaults of `config.py` and follow Table I, including
-t_HARQ = 0.125 ms and the CPU floor omega F_i^max / |M_i| with omega = 0.2. The channel
-h_k combines air-to-ground path loss, with the excess loss averaged over the LoS
-probability, log-normal shadowing and Rayleigh block fading that is Gauss-Markov
-across intervals. Its parameters (ABS altitude 100 m, LoS parameters a = 9.61 and
-b = 0.16, excess losses of 1 and 20 dB, shadowing standard deviation 4 dB, fading
-correlation 0.9 per interval) are in `config.py`.
+## Notation
 
-Bits and blocklengths are integers. A dropped task is recorded with its airtime T_tx and
-is not computed. Every task ends before the next interval starts: `config.check`
-verifies this for the worst case, 3.465 ms against T_c = 5 ms, so no task waits for
-another.
-
-`python check_model.py` recomputes Eqs. (4)-(13) independently for every task of
-several full episodes, compares them with the simulator, and tests the distribution
-of Eq. (9) and the inversion of Eq. (8).
-
-## Reproducing the results
-
-`python rerun_all.py --workers 5` trains and evaluates everything and writes the
-tables and figures. `RERUN.md` lists the steps, the running times, the files that hold
-each table and figure, and how to regenerate them from the archived run without
-training.
-
-## Code
-
-| File | Contents |
-|---|---|
-| `config.py` | simulation and training parameters (Table I) |
-| `sim_core.py` | the Section III environment |
-| `rl.py` | PPO with quantile and mean critics, FedAvg-DDQN, the static and adaptive-blocklength heuristics |
-| `train.py` | training loops and policy evaluation |
-| `run_chunked.py` | resumable training of the principal methods, pooled evaluation and the SIC priority surface of Fig. 7 |
-| `evaluate_arms.py` | seed-level evaluation of the six principal methods (Table II) |
-| `run_ablations.py` | fixed blocklength (head kept and head removed), independent local learning (separate and shared initialization), median and trimmed-mean aggregation, fixed power split, B = 10, quantile resolution M, non-federated learning-rate sweep, violation penalty in the reward (`kappa`) |
-| `run_adaptive_alpha.py` | adaptive risk level, Eq. (25) |
-| `run_extra_seeds.py` | FedPPO-QR and the non-federated reference (`Centralized-QR`) with 30 training seeds |
-| `run_budget.py` | FedPPO-QR with 2 and 4 times the training rounds |
-| `sweep_grid.py`, `fig3_dual.py` | blocklength sweep and every method at three transmit powers, three CPU capacities and two CPU allocations |
-| `fig_conditional_nk.py` | selected blocklength against post-SIC SINR and computation demand |
-| `pooled_latencies.py` | recorded latency of every evaluated task, per method and seed |
-| `cvar_recompute.py` | Table III and the CVaR column of Table II |
-| `flag_position.py` | position of the return-tail flags of Eq. (20) within an episode (Section V-E) |
-| `make_figures.py`, `paper_style.py`, `fig_budget.py` | Figs. 2 to 7 |
-| `paper_stats.py` | every other table entry and in-text statistic |
-| `kappa_stats.py` | paired statistics of the violation-penalty runs |
-| `sens_eval.py` | evaluation-only checks on trained checkpoints: imperfect SIC with error propagation, and the channel correlation of shorter control intervals |
-| `check_model.py` | verification of Eqs. (4)-(13) |
-| `rerun_all.py` | runs the pipeline in order |
-
-## Seeds
-
-Training seeds are 0 to 9 (0 to 29 for FedPPO-QR and the non-federated reference in
-`run_extra_seeds.py`, 0 to 2 in `run_budget.py` and for the quantile-resolution arms).
-For training seed s, every evaluation, including the conditional-blocklength figure and
-each agent of the independent-local arms, uses environment seed 10100 + s. Channels and
-HARQ outcomes use separate random streams, so all methods see the same channel
-realizations on the same seed. The blocklength sweep and the power and CPU grid use
-6000 + s for s = 0 to 19 (5 episodes each), so the nominal column of the grid reproduces
-the sweep exactly. Training seeds NumPy and PyTorch, so a run is reproducible on the
-same machine with the same number of workers.
+`sic_order` is the decoding order $o_i$, `n_block` the blocklength $n_k$, `sic_residual` the
+residual $\xi$, `deadline_s` $T_{\max}$, `latency_cap_mult` $\kappa$, `mu` the multiplier $\mu$,
+and `sic_dec_s` the stage time $t_{\mathrm{dec}}$.

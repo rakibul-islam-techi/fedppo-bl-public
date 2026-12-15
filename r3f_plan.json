@@ -1,0 +1,18 @@
+{
+  "registered": "2026-12-01",
+  "variant": "V3:-2",
+  "seeds": 10,
+  "cells": 10,
+  "episodes": 30,
+  "arm": "Centralized-QR",
+  "rule": "Heuristic-deadline-n",
+  "batch_b_seeds": 3,
+  "batch_b_log_std_n": [
+    -0.8,
+    -2.0
+  ],
+  "delta": 0.001,
+  "mu_max": 50.0,
+  "r3e_prereg_sha256": "8238b46af3be00aa21e28e4a9d789ad967ce14b0ecefa89a9a8e36a7868c050e",
+  "r3f_block_sha256": "2a669e433d2c90ec2f9315eec320ab0ee9155cb8d46a3f6dbcf6fec00e2bd59d"
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 import numpy as np
 import copy, json, time
+from dataclasses import replace
 from config import Config, smoke_config, full_config
 from sim_core import AerialEdgeEnv
 from rl import (CVaRPPOAgent, DDQNAgent, federated_average,
@@ -45,16 +46,11 @@ def eval_policy(policy_fn, cfg, seeds, n_episodes, with_total=False):
     lat = np.concatenate(lat)
     viol = float(np.mean(lat > cfg.deadline_s))
     if with_total:
-        # total violation rate: drops plus late deliveries, the rate in alpha* = 1 - v_tot
         return lat, viol, float(np.concatenate(vio).mean())
     return lat, viol
 
 
 def client_val_rate(policy_fn, cfg, seed, b, n_episodes):
-    """Total violation rate of policy_fn on validation episodes of client b's
-    environment: the device population of training client b (same construction
-    seed), with channel and decoding draws from separate generators, so the
-    training stream is untouched. The same episodes are used in every round."""
     env = AerialEdgeEnv(cfg, b, seed * 100 + b)
     env.rng = np.random.default_rng(np.random.SeedSequence([seed, b, 31337]))
     env.rng_dec = np.random.default_rng(np.random.SeedSequence([seed, b, 31338]))
@@ -81,14 +77,33 @@ def bootstrap_ci(x, stat_fn, n_boot=500, ci=95, rng=None):
     return float(stat_fn(x)), float(lo), float(hi)
 
 
-def train_ppo(cfg, seed, federated=True, mode=None, return_all=False):
+def dual_step(cfg, mu, viol_rate):
+    if cfg.dual_lr <= 0:
+        return mu
+    if cfg.dual_rule == "relative":
+        mu = mu + cfg.dual_lr * (viol_rate / cfg.viol_target - 1.0)
+    else:
+        mu = mu + cfg.dual_lr * (viol_rate - cfg.viol_target)
+    mu = max(0.0, mu)
+    return min(mu, cfg.mu_max) if cfg.mu_max > 0 else mu
+
+
+def dual_signal(cfg, prev, viol_rate):
+    if prev is None or cfg.dual_ema <= 0:
+        return viol_rate
+    return cfg.dual_ema * prev + (1.0 - cfg.dual_ema) * viol_rate
+
+
+def train_ppo(cfg, seed, federated=True, mode=None, return_all=False, round_hook=None):
     if mode is None:
         mode = "fed" if federated else "pooled"
     assert mode in ("fed", "pooled", "local", "local_shared"), mode
     federated = (mode == "fed")
     np.random.seed(seed)
     envs = [AerialEdgeEnv(cfg, b, seed * 100 + b) for b in range(cfg.n_abs)]
-    agents = [CVaRPPOAgent(cfg, seed * 100 + b) for b in range(cfg.n_abs)]
+    acfg = (replace(cfg, minibatch=cfg.minibatch * cfg.n_abs)
+            if mode == "pooled" and cfg.pooled_step_match else cfg)
+    agents = [CVaRPPOAgent(acfg, seed * 100 + b) for b in range(cfg.n_abs)]
     if mode == "pooled":
         agents = [agents[0]]
 
@@ -104,7 +119,12 @@ def train_ppo(cfg, seed, federated=True, mode=None, return_all=False):
     _part_rng = np.random.default_rng(np.random.SeedSequence([seed, 4242]))
     part_log, alpha_client, client_val = [], [], []
     _nval = int(getattr(cfg, 'client_val_episodes', 6))
+    mu, mu_trace, std_n_trace = float(cfg.kappa_violation), [], []
+    v_dual = None
     for rnd in range(cfg.fed_rounds):
+        for env in envs:
+            env.mu = mu
+        mu_trace.append(mu)
 
         if _src == 'client':
             if client_val:
@@ -158,6 +178,12 @@ def train_ppo(cfg, seed, federated=True, mode=None, return_all=False):
                 round_rewards.extend(eprew)
             ag.update(pooled)
         viol_trace.append(float(np.concatenate(round_viol).mean()))
+        _D = cfg.max_devices
+        std_n_trace.append(float(agents[0].actor.log_std.detach()[3 * _D:4 * _D].clamp(-4, 2).exp().mean())
+                           if agents[0].actor.C == 4 else float("nan"))
+        if cfg.dual_source == "rollout":
+            v_dual = dual_signal(cfg, v_dual, viol_trace[-1])
+            mu = dual_step(cfg, mu, v_dual)
         cum_ep += cfg.episodes_per_round * cfg.n_abs
         reward_curve.append(np.mean(round_rewards)); episodes_x.append(cum_ep)
 
@@ -169,11 +195,18 @@ def train_ppo(cfg, seed, federated=True, mode=None, return_all=False):
                                   cfg, seeds=[seed], n_episodes=max(4, cfg.eval_episodes // 10),
                                   with_total=True)
         val_trace.append(_vt)
+        if cfg.dual_source == "greedy":
+            v_dual = dual_signal(cfg, v_dual, _vt)
+            mu = dual_step(cfg, mu, v_dual)
         if _src == 'client' and mode == "fed":
             client_val.append([client_val_rate(lambda e, s, df: agents[0].act_greedy(s, df),
                                                cfg, seed, b, _nval) for b in range(len(agents))])
         cvar_curve.append(cvar(lat, cfg.cvar_alpha) * 1e3)
+        if round_hook is not None:
+            round_hook(rnd, agents[0])
     for _ag in agents:
+        _ag._mu_trace = mu_trace
+        _ag._std_n_trace = std_n_trace
         _ag._alpha_sched = alpha_sched
         _ag._viol_trace = viol_trace
         _ag._val_trace = val_trace
@@ -190,14 +223,20 @@ def train_ddqn(cfg, seed):
     agents = [DDQNAgent(cfg, seed * 100 + b) for b in range(cfg.n_abs)]
     reward_curve, cvar_curve, episodes_x = [], [], []
     cum_ep = 0
+    mu, mu_trace = float(cfg.kappa_violation), []
+    v_dual = None
     for rnd in range(cfg.fed_rounds):
-        round_rewards, n_samps, params = [], [], []
+        for env in envs:
+            env.mu = mu
+        mu_trace.append(mu)
+        round_rewards, n_samps, params, round_viol = [], [], [], []
         for env, ag in zip(envs, agents):
             for _ in range(cfg.episodes_per_round):
                 s = env.reset(); df, _ = env.device_features(); ep_r = 0.0
                 for t in range(cfg.steps_per_episode):
                     a, m = ag.act(s, env)
                     s2, r, d, info = env.step(a)
+                    round_viol.append(info['violated'])
                     done = float(t == cfg.steps_per_episode - 1)
                     ag.remember(s, m, r, s2, done); ag.update()
                     s = s2; ep_r += r
@@ -208,6 +247,8 @@ def train_ddqn(cfg, seed):
                                 getattr(cfg, "agg_rule", "fedavg"))
         for ag in agents:
             ag.set_params(agg)
+        v_dual = dual_signal(cfg, v_dual, float(np.concatenate(round_viol).mean()))
+        mu = dual_step(cfg, mu, v_dual)
         cum_ep += cfg.episodes_per_round * cfg.n_abs
         reward_curve.append(np.mean(round_rewards)); episodes_x.append(cum_ep)
 
@@ -217,6 +258,7 @@ def train_ddqn(cfg, seed):
         lat, _ = eval_policy(lambda e, s, df: agents[0].act(s, e)[0],
                              cfg, seeds=[seed], n_episodes=max(4, cfg.eval_episodes // 10))
         cvar_curve.append(cvar(lat, cfg.cvar_alpha) * 1e3)
+    agents[0]._mu_trace = mu_trace
     return agents[0], np.array(reward_curve), np.array(cvar_curve), np.array(episodes_x)
 
 

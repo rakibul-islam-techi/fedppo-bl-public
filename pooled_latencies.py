@@ -1,13 +1,3 @@
-"""Recorded latency of every evaluated task, per method and training seed.
-
-Evaluates the trained FedPPO-QR, FedPPO-Mean, non-federated (Centralized-QR) and
-FedAvg-DDQN checkpoints and both heuristics on the evaluation environments of
-evaluate_arms.py (environment seed 10100 + s, greedy policies), and stores the
-recorded latencies in seconds. Fig. 6 and Table III are computed from this file
-(make_figures.py, cvar_recompute.py).
-
-    python pooled_latencies.py --ckpt ckpt --seeds 10 --workers 5
-"""
 from __future__ import annotations
 import argparse, dataclasses, pickle
 from pathlib import Path

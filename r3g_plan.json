@@ -1,0 +1,44 @@
+{
+  "registered": "2026-12-03",
+  "variant": "V3:-2",
+  "model_A": "r3_nr",
+  "arms_train": [
+    "qr",
+    "mean"
+  ],
+  "arms_eval_A": [
+    "FedPPO-QR",
+    "FedPPO-Mean",
+    "Heuristic-deadline-n",
+    "Heuristic",
+    "OMA-deadline-n"
+  ],
+  "seeds": 10,
+  "cells": 10,
+  "episodes": 30,
+  "delta": 0.001,
+  "nmse_db": [
+    -30,
+    -20,
+    -10
+  ],
+  "arms_csi": [
+    "FedPPO-QR",
+    "FedPPO-Mean",
+    "Heuristic-deadline-n",
+    "OMA-deadline-n"
+  ],
+  "hypotheses": [
+    [
+      "H1A",
+      "FedPPO-QR",
+      "Heuristic-deadline-n"
+    ],
+    [
+      "H2A",
+      "FedPPO-QR",
+      "FedPPO-Mean"
+    ]
+  ],
+  "r3g_block_sha256": "7ae483b57992644955080d89b193aca53bac1ee65af53d47a96fdefdbf3378db"
+}

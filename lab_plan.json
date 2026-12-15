@@ -1,0 +1,16 @@
+{
+  "registered": "2026-11-30",
+  "selected_variant": "V3:-2",
+  "disclosure_variant": "V1",
+  "seeds": 10,
+  "cells": 10,
+  "episodes": 30,
+  "xi": ["1e-3", "1e-2"],
+  "batch_b_log_std_n": [-0.8, -2.0],
+  "batch_b_seeds": 3,
+  "delta": 0.001,
+  "margin_pp": 0.05,
+  "alpha": 0.05,
+  "mu_max": 50.0,
+  "prereg_sha256": "8238b46af3be00aa21e28e4a9d789ad967ce14b0ecefa89a9a8e36a7868c050e"
+}

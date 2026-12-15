@@ -1,12 +1,3 @@
-"""Where does the return-tail weight u_t of Eq. (20) fall within an episode?
-
-Runs one round of rollouts (behavior policy, fresh environments) for each
-trained FedPPO-QR checkpoint, recomputes the GAE returns and the empirical
-(1 - alpha) threshold exactly as in rl.CVaRPPOAgent.update, and reports the
-share of flagged transitions by interval index within the episode.
-
-    set FEDPPO_T_HARQ_MS=0.125 & python flag_position.py --ckpt ckpt --seeds 10
-"""
 import argparse
 import numpy as np
 import torch
